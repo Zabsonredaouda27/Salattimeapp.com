@@ -14973,7 +14973,6 @@ function updatePageSEO(article) {
 		document.title = defaultTitle;
 		setCanonical(homeUrl);
 		setMeta("description", defaultDesc);
-		setMeta("keywords", "gta 6 trailer 3, nintendo switch 2, stranger things season 5, super bowl 2027, tiktok, netflix, chatgpt, whatsapp web, weather,russell brand, election results, tax brackets 2027, breaking news");
 		const homeOgImg = `${baseUrl}/og-card.jpg`;
 		const homeOgAlt = "Ipage27 — Breaking Trends, AI, Sports & Official Tools on salattimeapp.com";
 		setOgMeta("og:title", defaultTitle);
@@ -15040,11 +15039,6 @@ function updatePageSEO(article) {
 	document.title = seoTitle;
 	setCanonical(fullArticleUrl);
 	setMeta("description", safeDesc);
-	setMeta("keywords", [
-		tQuery,
-		...article.broadTrends || [],
-		article.category
-	].join(", "));
 	setMeta("author", article.author?.name || "Daouda Zabsonre");
 	const articleOgAlt = `${tQuery} — ${article.title} | ${domainName}`;
 	setOgMeta("og:title", seoTitle);
@@ -15094,11 +15088,6 @@ function updateStreamingHubSEO(hub, rawQuery = "") {
 	document.title = resolvedTitle;
 	setCanonical(canonicalHubUrl);
 	setMeta("description", resolvedDescription);
-	setMeta("keywords", [
-		cleanQ,
-		...hub.seoKeywords || [],
-		...hub.popularTopics || []
-	].filter(Boolean).join(", "));
 	setOgMeta("og:title", resolvedTitle);
 	setOgMeta("og:description", resolvedDescription);
 	setOgMeta("og:url", canonicalHubUrl);
@@ -18931,6 +18920,11 @@ var Footer = ({ onSelectCategory, onOpenSEOInspector, onSelectHub, onSelectTrust
 							children: tp.navLabel
 						}) }, tp.id)),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+							href: "/archive",
+							className: "hover:text-rose-600 transition-colors text-slate-800 font-semibold no-underline",
+							children: "Full News Archive"
+						}) }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
 							href: "/sitemap.xml",
 							className: "hover:text-rose-600 transition-colors text-slate-600 no-underline",
 							children: "XML Sitemap"
@@ -19044,6 +19038,10 @@ var fullArticleCache = /* @__PURE__ */ new Map();
 var loadedChunkIndices = /* @__PURE__ */ new Set();
 var chunkPromises = /* @__PURE__ */ new Map();
 var slugToChunkMap = /* @__PURE__ */ new Map();
+if (typeof window !== "undefined" && window.__SLUG_CHUNKS__) {
+	const rawMap = window.__SLUG_CHUNKS__;
+	for (const k in rawMap) if (Object.prototype.hasOwnProperty.call(rawMap, k) && typeof rawMap[k] === "number") slugToChunkMap.set(k, rawMap[k]);
+}
 var indexPromise = null;
 var loadedIndex = null;
 function getBuildQuery() {
@@ -19062,7 +19060,7 @@ function getPreloadedArticle() {
 }
 function getInitialSeedFeed() {
 	if (typeof window === "undefined") return [];
-	preloadPriorityImagePack();
+	if (!new URLSearchParams(window.location.search).has("article")) preloadPriorityImagePack();
 	const pre = getPreloadedArticle();
 	const feed = Array.isArray(window.__INITIAL_FEED__) ? window.__INITIAL_FEED__ : [];
 	feed.forEach((a) => {
@@ -19078,7 +19076,7 @@ function primeFullArticleCache(article) {
 	if (article && article.slug && article.fullArticle) fullArticleCache.set(article.slug, article);
 }
 async function loadArticlesIndex() {
-	preloadPriorityImagePack();
+	if (typeof window !== "undefined" && !new URLSearchParams(window.location.search).has("article")) preloadPriorityImagePack();
 	if (loadedIndex) return loadedIndex;
 	if (!indexPromise) {
 		const url = `/articles-index.json${getBuildQuery()}`;
@@ -19378,14 +19376,25 @@ function App() {
 	const articles = import_react.useMemo(() => orderAndDeduplicateArticles(rawArticles), [rawArticles]);
 	const [currentArticleSlug, setCurrentArticleSlug] = import_react.useState(() => {
 		const pre = getPreloadedArticle();
-		return pre ? pre.slug : null;
+		if (pre) return pre.slug;
+		if (typeof window !== "undefined") {
+			const sp = new URLSearchParams(window.location.search);
+			const rawSlug = (sp.get("article") || sp.get("p") || "").trim();
+			if (rawSlug && !matchExactStreamingHub(rawSlug)) return rawSlug;
+		}
+		return null;
 	});
 	const [loadedFullArticle, setLoadedFullArticle] = import_react.useState(() => {
 		const pre = getPreloadedArticle();
 		return pre ? normalizeArticleForUI(pre) : null;
 	});
 	const [isLoadingArticle, setIsLoadingArticle] = import_react.useState(false);
-	const [activeHub, setActiveHub] = import_react.useState(null);
+	const [activeHub, setActiveHub] = import_react.useState(() => {
+		if (typeof window === "undefined") return null;
+		const sp = new URLSearchParams(window.location.search);
+		const raw = (sp.get("page") || sp.get("article") || "").trim();
+		return raw ? matchExactStreamingHub(raw) : null;
+	});
 	const [hubPrefillQuery, setHubPrefillQuery] = import_react.useState("");
 	const [activeTrustPage, setActiveTrustPage] = import_react.useState(() => {
 		if (typeof window === "undefined") return null;
@@ -19557,19 +19566,30 @@ function App() {
 					updatePageSEO(normalizeArticleForUI(pre));
 					return;
 				}
-				const found = findBestMatchingArticle(cleanSlugPath);
+				const isDirectArticleParam = Boolean(params.get("article") || params.get("p") || pathname.startsWith("/article/"));
+				const exactMatch = articles.find((a) => a.slug.toLowerCase() === cleanSlugPath.toLowerCase());
+				if (exactMatch) {
+					setActiveTrustPage(null);
+					setActiveHub(null);
+					setHubPrefillQuery("");
+					setCurrentArticleSlug(exactMatch.slug);
+					updatePageSEO(exactMatch);
+					return;
+				}
+				if (isDirectArticleParam) {
+					setActiveTrustPage(null);
+					setActiveHub(null);
+					setHubPrefillQuery("");
+					setCurrentArticleSlug(cleanSlugPath);
+					return;
+				}
+				const found = isIndexLoaded ? findBestMatchingArticle(cleanSlugPath) : null;
 				if (found) {
 					setActiveTrustPage(null);
 					setActiveHub(null);
 					setHubPrefillQuery("");
 					setCurrentArticleSlug(found.slug);
 					updatePageSEO(found);
-					return;
-				}
-				if (!isIndexLoaded && (pathname.startsWith("/article/") || params.get("article"))) {
-					setActiveTrustPage(null);
-					setActiveHub(null);
-					setCurrentArticleSlug(cleanSlugPath);
 					return;
 				}
 				const explicitHub = matchStreamingHubByQuery(cleanSlugPath);

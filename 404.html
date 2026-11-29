@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-US">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -15,6 +15,7 @@
     else if (low === 'contact' || low === 'contact-us') target = '/contact';
     else if (low === 'privacy' || low === 'privacy-policy') target = '/privacy-policy';
     else if (low === 'editorial-standards' || low === 'editorial-policy') target = '/editorial-standards';
+    else if (low === 'archive' || low === 'archives' || low === 'all-articles') target = '/archive';
     else if (low === 'author' || low === 'author/daouda-zabsonre' || low === 'author-daouda-zabsonre') target = '/author-daouda-zabsonre';
     else if (low.indexOf('article/') === 0) target = '/?article=' + encodeURIComponent(raw.slice(8));
     else target = '/?article=' + encodeURIComponent(raw);

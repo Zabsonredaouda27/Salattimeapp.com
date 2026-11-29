@@ -1,4 +1,4 @@
-const CACHE_NAME = "uvc-cache-mx27aghf";
+const CACHE_NAME = "uvc-cache-mx27keaw";
 const CORE_ASSETS = [
   "/",
   "/manifest.webmanifest",

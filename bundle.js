@@ -14313,512 +14313,6 @@ var Header = ({ onHomeClick, onSelectHub, activeHubId, onOpenQuickFind, savedCou
 		})
 	});
 };
-// src/components/TrendsTicker.tsx
-var TrendsTicker = ({ articles, onSelectArticle }) => {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("nav", {
-		"aria-label": "Trending Search Topics",
-		className: "bg-white border-b border-slate-200 py-2 px-4 overflow-hidden relative shadow-2xs",
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "max-w-7xl mx-auto flex items-center gap-3",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex items-center gap-1.5 shrink-0 pr-3 border-r border-slate-200 text-xs font-bold text-rose-600 uppercase tracking-wider",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeDEmoji, {
-					type: "fire",
-					size: "sm"
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Trending Now" })]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "flex items-center gap-5 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap text-xs",
-				children: articles.map((article, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-					href: `/?article=${encodeURIComponent(article.slug)}`,
-					onClick: (e) => {
-						if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
-							e.preventDefault();
-							onSelectArticle(article);
-						}
-					},
-					className: "flex items-center gap-2 group hover:text-rose-600 transition-colors cursor-pointer text-slate-700 font-medium no-underline",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "text-slate-400 font-mono text-[11px]",
-							children: ["#", index + 1]
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "font-semibold group-hover:text-rose-600 transition-colors",
-							children: article.trendQuery
-						}),
-						index < articles.length - 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-slate-300 ml-2",
-							children: "·"
-						})
-					]
-				}, article.id))
-			})]
-		})
-	});
-};
-// src/utils/imageResolver.ts
-var loadedImages = {};
-var keyToPackMap = null;
-var manifestPromise = null;
-var packPromises = /* @__PURE__ */ new Map();
-var listeners = /* @__PURE__ */ new Set();
-function notifyListeners() {
-	listeners.forEach((fn) => {
-		try {
-			fn();
-		} catch {}
-	});
-}
-function getBuildQuery$1() {
-	if (typeof window === "undefined") return "";
-	const h = window.__BUILD_HASH__;
-	return h ? `?v=${encodeURIComponent(String(h))}` : "";
-}
-function getSyncPackMap() {
-	if (keyToPackMap) return keyToPackMap;
-	if (typeof window !== "undefined" && window.__IMG_PACK_MAP__) {
-		keyToPackMap = window.__IMG_PACK_MAP__;
-		return keyToPackMap;
-	}
-	return null;
-}
-function ensureImageManifest() {
-	const existing = getSyncPackMap();
-	if (existing) return Promise.resolve(existing);
-	if (!manifestPromise) {
-		const req = fetch(`/images-manifest.json${getBuildQuery$1()}`).then((res) => res.ok ? res.json() : {}).then((map) => {
-			const parsed = map && typeof map === "object" ? map : {};
-			keyToPackMap = parsed;
-			notifyListeners();
-			return parsed;
-		}).catch(() => {
-			manifestPromise = null;
-			return {};
-		});
-		manifestPromise = req;
-		return req;
-	}
-	return manifestPromise;
-}
-function loadImagePack(packIdx) {
-	if (packPromises.has(packIdx)) return packPromises.get(packIdx);
-	const p = fetch(`/images-pack-${packIdx}.json${getBuildQuery$1()}`).then((res) => res.ok ? res.json() : {}).then((dict) => {
-		if (dict && typeof dict === "object") {
-			Object.assign(loadedImages, dict);
-			notifyListeners();
-		}
-	}).catch(() => {
-		packPromises.delete(packIdx);
-	});
-	packPromises.set(packIdx, p);
-	return p;
-}
-function preloadPriorityImagePack() {
-	if (typeof window === "undefined") return;
-	ensureImageManifest();
-	loadImagePack(0);
-}
-function requestImageKey(key) {
-	if (!key || loadedImages[key]) return;
-	const map = getSyncPackMap();
-	if (map) {
-		loadImagePack(typeof map[key] === "number" ? map[key] : 0);
-		return;
-	}
-	ensureImageManifest().then((m) => {
-		loadImagePack(typeof m[key] === "number" ? m[key] : 0);
-	});
-}
-function extractImageKey(val, fallbackKey = "stock-market-rally") {
-	if (!val) return fallbackKey;
-	if (val.startsWith("imgkey://")) return val.slice(9).replace(/[^a-zA-Z0-9_-]/g, "") || fallbackKey;
-	return null;
-}
-function resolveArticleImageUri(val, _imagesMap, fallbackKey = "stock-market-rally") {
-	if (!val) {
-		const cachedFb = loadedImages[fallbackKey];
-		if (cachedFb) return cachedFb;
-		requestImageKey(fallbackKey);
-		return `imgkey://${fallbackKey}`;
-	}
-	if (val.startsWith("imgkey://")) {
-		const key = val.slice(9).replace(/[^a-zA-Z0-9_-]/g, "");
-		if (!key) return "/og-card.jpg";
-		if (loadedImages[key]) return loadedImages[key];
-		requestImageKey(key);
-		return `imgkey://${key}`;
-	}
-	return val;
-}
-function useResolvedImage(val, fallbackKey = "stock-market-rally") {
-	const [, setTick] = import_react.useState(0);
-	import_react.useEffect(() => {
-		const key = extractImageKey(val, fallbackKey);
-		if (!key || loadedImages[key]) return;
-		const onUpdate = () => setTick((t) => t + 1);
-		listeners.add(onUpdate);
-		requestImageKey(key);
-		return () => {
-			listeners.delete(onUpdate);
-		};
-	}, [val, fallbackKey]);
-	return resolveArticleImageUri(val, null, fallbackKey);
-}
-// src/components/ImageWithFallback.tsx
-var ImageWithFallback = ({ src, alt, category = "world", className = "", emojiType, loading = "lazy" }) => {
-	const resolvedSrc = useResolvedImage(src);
-	const [hasError, setHasError] = import_react.useState(false);
-	import_react.useEffect(() => {
-		setHasError(false);
-	}, [resolvedSrc]);
-	if (!resolvedSrc || typeof resolvedSrc === "string" && resolvedSrc.startsWith("imgkey://")) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		"aria-label": alt,
-		className: `w-full h-full bg-gradient-to-br from-slate-200 via-slate-100 to-slate-200 animate-pulse ${className}`
-	});
-	if (hasError) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: `w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 flex flex-col items-center justify-center p-6 text-center text-white ${className}`,
-		children: [
-			emojiType && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "mb-2",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeDEmoji, {
-					type: emojiType,
-					size: "lg"
-				})
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex items-center gap-2 text-rose-400 font-bold text-xs uppercase tracking-wider mb-1",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [category, " Special Report"] })]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "text-xs text-slate-300 font-medium line-clamp-2 max-w-sm",
-				children: alt
-			})
-		]
-	});
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-		src: resolvedSrc,
-		alt,
-		loading,
-		decoding: "async",
-		onError: () => {
-			if (!hasError) setHasError(true);
-		},
-		className: `w-full h-full object-cover bg-slate-100 ${className}`
-	});
-};
-// src/components/NewsCard.tsx
-var NewsCard = ({ article, onSelect, featured = false }) => {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-		href: `/?article=${encodeURIComponent(article.slug)}`,
-		onClick: (e) => {
-			if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
-				e.preventDefault();
-				onSelect(article);
-			}
-		},
-		className: `group relative flex flex-col bg-white hover:bg-slate-50/50 border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden transition-all duration-300 shadow-xs hover:shadow-xl hover:-translate-y-1 cursor-pointer no-underline text-inherit ${featured ? "md:col-span-2 lg:col-span-2" : ""}`,
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "relative aspect-video w-full overflow-hidden bg-slate-100",
-			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImageWithFallback, {
-					src: article.imageUrl,
-					alt: `${article.trendQuery} - ${article.title}`,
-					category: article.category,
-					emojiType: article.emojiType,
-					loading: "lazy",
-					className: "w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent opacity-70 pointer-events-none" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "absolute top-3 left-3 flex flex-wrap items-center gap-2 pointer-events-none",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold tracking-wide uppercase bg-white/95 backdrop-blur-md text-slate-900 border border-slate-200/80 rounded-lg shadow-sm",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeDEmoji, {
-								type: article.emojiType,
-								size: "sm"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: article.trendQuery })]
-						}),
-						article.isBreaking && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold uppercase tracking-wider bg-rose-600 text-white rounded-lg shadow-sm",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeDEmoji, {
-								type: "fire",
-								size: "sm"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Trending" })]
-						}),
-						Array.isArray(article.officialLinks) && article.officialLinks.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold uppercase tracking-wider bg-emerald-600 text-white rounded-lg shadow-sm",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLink, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Official Tool" })]
-						})
-					]
-				})
-			]
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "flex flex-col flex-1 p-5 sm:p-6 justify-between gap-4",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "space-y-2.5",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-2 text-xs text-slate-500 font-medium",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "text-rose-600 font-bold",
-								children: article.category
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								"aria-hidden": "true",
-								className: "text-slate-300",
-								children: "·"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "flex items-center gap-1",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock, { className: "w-3.5 h-3.5 text-slate-400" }), article.readTime]
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-						className: `font-bold text-slate-900 group-hover:text-rose-600 transition-colors leading-snug tracking-tight ${featured ? "text-xl sm:text-2xl" : "text-lg sm:text-xl"}`,
-						children: article.title
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-slate-600 text-sm sm:text-base leading-relaxed line-clamp-3",
-						children: article.shortExcerpt
-					}),
-					article.broadTrends && article.broadTrends.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "pt-1 flex flex-wrap gap-1.5",
-						children: article.broadTrends.slice(0, 3).map((kw, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono",
-							children: ["#", kw]
-						}, i))
-					})
-				]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "pt-3.5 border-t border-slate-100 flex items-center justify-between mt-auto",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex items-center gap-2 text-xs text-slate-500 font-medium",
-					children: [article.author.avatar && !article.author.avatar.startsWith("imgkey://") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-						src: article.author.avatar,
-						alt: article.author.name,
-						className: "w-5 h-5 rounded-full object-cover border border-slate-200 bg-slate-100"
-					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						"aria-hidden": "true",
-						className: "w-5 h-5 rounded-full bg-slate-900 text-white text-[9px] font-black inline-flex items-center justify-center shrink-0",
-						children: "DZ"
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "truncate max-w-[130px] sm:max-w-none",
-						children: article.author.name
-					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-					className: "inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-rose-600 group-hover:text-rose-700 group-hover:translate-x-1 transition-all",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: Array.isArray(article.officialLinks) && article.officialLinks.length > 0 ? "Open Official Guide" : "Read Story" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, { className: "w-4 h-4" })]
-				})]
-			})]
-		})]
-	});
-};
-// src/components/ShareArticle.tsx
-var ShareArticle = ({ article, className = "", variant = "card", onClose }) => {
-	const [copied, setCopied] = (0, import_react.useState)(false);
-	const [activePlatform, setActivePlatform] = (0, import_react.useState)(null);
-	const articleUrl = `${typeof window !== "undefined" && window.location.origin && !window.location.origin.includes("localhost") ? window.location.origin : "https://salattimeapp.com"}/?article=${encodeURIComponent(article.slug)}`;
-	const handleCopyLink = async () => {
-		try {
-			await navigator.clipboard.writeText(articleUrl);
-			setCopied(true);
-			setTimeout(() => setCopied(false), 2500);
-		} catch {
-			const textArea = document.createElement("textarea");
-			textArea.value = articleUrl;
-			document.body.appendChild(textArea);
-			textArea.select();
-			document.execCommand("copy");
-			document.body.removeChild(textArea);
-			setCopied(true);
-			setTimeout(() => setCopied(false), 2500);
-		}
-	};
-	const handleNativeShare = async () => {
-		if (typeof navigator !== "undefined" && navigator.share) try {
-			await navigator.share({
-				title: article.title,
-				text: article.shortExcerpt,
-				url: articleUrl
-			});
-		} catch {}
-	};
-	const shareLinks = [
-		{
-			name: "X (Twitter)",
-			icon: Twitter,
-			url: `https://twitter.com/intent/tweet?text=${encodeURIComponent(article.title)}&url=${encodeURIComponent(articleUrl)}`,
-			color: "hover:bg-slate-900 hover:text-white hover:border-slate-900",
-			badge: "Trending",
-			textColor: "text-slate-900"
-		},
-		{
-			name: "Facebook",
-			icon: Facebook,
-			url: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(articleUrl)}`,
-			color: "hover:bg-[#1877F2] hover:text-white hover:border-[#1877F2]",
-			textColor: "text-[#1877F2]"
-		},
-		{
-			name: "LinkedIn",
-			icon: Linkedin,
-			url: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(articleUrl)}`,
-			color: "hover:bg-[#0A66C2] hover:text-white hover:border-[#0A66C2]",
-			textColor: "text-[#0A66C2]"
-		},
-		{
-			name: "WhatsApp",
-			icon: MessageCircle,
-			url: `https://api.whatsapp.com/send?text=${encodeURIComponent(article.title + " - " + articleUrl)}`,
-			color: "hover:bg-[#25D366] hover:text-white hover:border-[#25D366]",
-			textColor: "text-[#25D366]"
-		},
-		{
-			name: "Reddit",
-			icon: ({ className }) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
-				className,
-				viewBox: "0 0 24 24",
-				fill: "currentColor",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.703zM9.25 12C8.56 12 8 12.56 8 13.25c0 .69.56 1.25 1.25 1.25.69 0 1.25-.56 1.25-1.25C10.5 12.56 9.94 12 9.25 12zm5.5 0c-.69 0-1.25.56-1.25 1.25 0 .69.56 1.25 1.25 1.25.69 0 1.25-.56 1.25-1.25 0-.69-.56-1.25-1.25-1.25zm-5.466 3.99a.327.327 0 0 0-.231.096.35.35 0 0 0 0 .486c.77.77 1.982 1.143 2.947 1.143.965 0 2.178-.373 2.948-1.143a.35.35 0 0 0 0-.486.327.327 0 0 0-.462 0c-.627.626-1.64.927-2.486.927-.846 0-1.859-.301-2.486-.927a.33.33 0 0 0-.23-.096z" })
-			}),
-			url: `https://www.reddit.com/submit?url=${encodeURIComponent(articleUrl)}&title=${encodeURIComponent(article.title)}`,
-			color: "hover:bg-[#FF4500] hover:text-white hover:border-[#FF4500]",
-			textColor: "text-[#FF4500]"
-		},
-		{
-			name: "Telegram",
-			icon: Send,
-			url: `https://t.me/share/url?url=${encodeURIComponent(articleUrl)}&text=${encodeURIComponent(article.title)}`,
-			color: "hover:bg-[#229ED9] hover:text-white hover:border-[#229ED9]",
-			textColor: "text-[#229ED9]"
-		},
-		{
-			name: "Email",
-			icon: Mail,
-			url: `mailto:?subject=${encodeURIComponent(article.title)}&body=${encodeURIComponent(`Check out this story on Ipage27 (salattimeapp.com):\n\n${article.title}\n\n${articleUrl}`)}`,
-			color: "hover:bg-slate-700 hover:text-white hover:border-slate-700",
-			textColor: "text-slate-700"
-		}
-	];
-	const hasNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: `bg-gradient-to-br from-slate-50 via-white to-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm ${className}`,
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-200/80",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex items-center gap-3",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shadow-2xs",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-5 h-5" })
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
-						className: "text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Share This Story" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 uppercase tracking-wider",
-							children: "Live"
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-xs text-slate-500",
-						children: "Distribute verified coverage and analysis across your channels"
-					})] })]
-				}), hasNativeShare && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-					onClick: handleNativeShare,
-					className: "self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "More Options" })]
-				})]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "mb-5",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-					className: "block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider",
-					children: "Direct Article Link"
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex items-center gap-2",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "relative flex-1 min-w-0",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-							type: "text",
-							readOnly: true,
-							value: articleUrl,
-							onClick: (e) => e.target.select(),
-							className: "w-full pl-3.5 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 truncate cursor-text shadow-2xs"
-						})
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-						onClick: handleCopyLink,
-						className: `inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 shadow-2xs cursor-pointer shrink-0 ${copied ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20" : "bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/10"}`,
-						children: copied ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-4 h-4 text-emerald-100" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Copied!" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, { className: "w-4 h-4 text-slate-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Copy Link" })] })
-					})]
-				})]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "text-xs font-bold text-slate-500 mb-2.5 uppercase tracking-wider",
-				children: "Share to Social Platforms"
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2",
-				children: shareLinks.map((platform) => {
-					const Icon = platform.icon;
-					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-						href: platform.url,
-						target: "_blank",
-						rel: "noopener noreferrer",
-						onMouseEnter: () => setActivePlatform(platform.name),
-						onMouseLeave: () => setActivePlatform(null),
-						className: `group flex items-center sm:flex-col sm:justify-center gap-2 p-2.5 sm:p-3 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs transition-all duration-200 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 ${platform.color}`,
-						title: `Share on ${platform.name}`,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-50 group-hover:bg-white/20 flex items-center justify-center transition-colors shrink-0",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { className: "w-4 h-4 transition-transform group-hover:scale-110" })
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "truncate group-hover:font-bold",
-							children: platform.name
-						})]
-					}, platform.name);
-				})
-			})] })
-		]
-	});
-};
-// src/components/ShareModal.tsx
-var ShareModal = ({ isOpen, onClose, article }) => {
-	(0, import_react.useEffect)(() => {
-		const handleKeyDown = (e) => {
-			if (e.key === "Escape") onClose();
-		};
-		if (isOpen) {
-			document.body.style.overflow = "hidden";
-			window.addEventListener("keydown", handleKeyDown);
-		}
-		return () => {
-			document.body.style.overflow = "unset";
-			window.removeEventListener("keydown", handleKeyDown);
-		};
-	}, [isOpen, onClose]);
-	if (!isOpen) return null;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn",
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-scaleUp",
-			onClick: (e) => e.stopPropagation(),
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-				onClick: onClose,
-				className: "absolute top-4 right-4 z-10 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shadow-xs",
-				"aria-label": "Close Share Modal",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-5 h-5" })
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "p-4 sm:p-6",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShareArticle, {
-					article,
-					variant: "modal",
-					onClose,
-					className: "border-0 shadow-none p-0 bg-transparent"
-				})
-			})]
-		})
-	});
-};
 // src/utils/seo.ts
 function buildArticleFaqItems(article) {
 	const kw = article.trendQuery || article.title;
@@ -14853,8 +14347,21 @@ function resolveAbsoluteImageUrl(raw, baseUrl) {
 	if (raw.startsWith("/")) return `${baseUrl}${raw}`;
 	return `${baseUrl}/${raw}`;
 }
+function isStaticArticleSlug(slug) {
+	if (!slug || typeof window === "undefined") return false;
+	const map = window.__STATIC_SLUGS__;
+	return Boolean(map && map[slug]);
+}
+function getArticlePath(slug) {
+	const clean = String(slug || "").trim();
+	if (!clean) return "/";
+	return isStaticArticleSlug(clean) ? `/${encodeURIComponent(clean)}` : `/?article=${encodeURIComponent(clean)}`;
+}
+function getArticleCanonicalUrl(slug, baseUrl = "https://salattimeapp.com") {
+	return `${baseUrl}${getArticlePath(slug)}`;
+}
 function buildArticleSchemaGraph(article, baseUrl = "https://salattimeapp.com", domainName = "salattimeapp.com") {
-	const fullArticleUrl = `${baseUrl}/?article=${encodeURIComponent(article.slug)}`;
+	const fullArticleUrl = getArticleCanonicalUrl(article.slug, baseUrl);
 	const safeImageUrl = resolveAbsoluteImageUrl(article.imageUrl, baseUrl);
 	const fullBodyText = `${article.summary} ${article.fullArticle.lead} ${article.fullArticle.sections.map((s) => `${s.heading}. ${s.body}`).join(" ")}`;
 	const wordCount = fullBodyText.split(/\s+/).filter(Boolean).length;
@@ -15028,7 +14535,7 @@ function updatePageSEO(article) {
 		}, null, 2);
 		return;
 	}
-	const fullArticleUrl = `${baseUrl}/?article=${encodeURIComponent(article.slug)}`;
+	const fullArticleUrl = getArticleCanonicalUrl(article.slug, baseUrl);
 	const safeImageUrl = resolveAbsoluteImageUrl(article.imageUrl, baseUrl);
 	const mTitle = article.metaTitle || article.title || article.trendQuery || "";
 	const tQuery = article.trendQuery || article.title || "";
@@ -15273,6 +14780,513 @@ function setOgMeta(property, content) {
 	}
 	element.setAttribute("content", content);
 }
+// src/components/TrendsTicker.tsx
+var TrendsTicker = ({ articles, onSelectArticle }) => {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("nav", {
+		"aria-label": "Trending Search Topics",
+		className: "bg-white border-b border-slate-200 py-2 px-4 overflow-hidden relative shadow-2xs",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "max-w-7xl mx-auto flex items-center gap-3",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center gap-1.5 shrink-0 pr-3 border-r border-slate-200 text-xs font-bold text-rose-600 uppercase tracking-wider",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeDEmoji, {
+					type: "fire",
+					size: "sm"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Trending Now" })]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "flex items-center gap-5 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap text-xs",
+				children: articles.map((article, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+					href: getArticlePath(article.slug),
+					onClick: (e) => {
+						if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
+							e.preventDefault();
+							onSelectArticle(article);
+						}
+					},
+					className: "flex items-center gap-2 group hover:text-rose-600 transition-colors cursor-pointer text-slate-700 font-medium no-underline",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-slate-400 font-mono text-[11px]",
+							children: ["#", index + 1]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "font-semibold group-hover:text-rose-600 transition-colors",
+							children: article.trendQuery
+						}),
+						index < articles.length - 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-slate-300 ml-2",
+							children: "·"
+						})
+					]
+				}, article.id))
+			})]
+		})
+	});
+};
+// src/utils/imageResolver.ts
+var loadedImages = {};
+var keyToPackMap = null;
+var manifestPromise = null;
+var packPromises = /* @__PURE__ */ new Map();
+var listeners = /* @__PURE__ */ new Set();
+function notifyListeners() {
+	listeners.forEach((fn) => {
+		try {
+			fn();
+		} catch {}
+	});
+}
+function getBuildQuery$1() {
+	if (typeof window === "undefined") return "";
+	const h = window.__BUILD_HASH__;
+	return h ? `?v=${encodeURIComponent(String(h))}` : "";
+}
+function getSyncPackMap() {
+	if (keyToPackMap) return keyToPackMap;
+	if (typeof window !== "undefined" && window.__IMG_PACK_MAP__) {
+		keyToPackMap = window.__IMG_PACK_MAP__;
+		return keyToPackMap;
+	}
+	return null;
+}
+function ensureImageManifest() {
+	const existing = getSyncPackMap();
+	if (existing) return Promise.resolve(existing);
+	if (!manifestPromise) {
+		const req = fetch(`/images-manifest.json${getBuildQuery$1()}`).then((res) => res.ok ? res.json() : {}).then((map) => {
+			const parsed = map && typeof map === "object" ? map : {};
+			keyToPackMap = parsed;
+			notifyListeners();
+			return parsed;
+		}).catch(() => {
+			manifestPromise = null;
+			return {};
+		});
+		manifestPromise = req;
+		return req;
+	}
+	return manifestPromise;
+}
+function loadImagePack(packIdx) {
+	if (packPromises.has(packIdx)) return packPromises.get(packIdx);
+	const p = fetch(`/images-pack-${packIdx}.json${getBuildQuery$1()}`).then((res) => res.ok ? res.json() : {}).then((dict) => {
+		if (dict && typeof dict === "object") {
+			Object.assign(loadedImages, dict);
+			notifyListeners();
+		}
+	}).catch(() => {
+		packPromises.delete(packIdx);
+	});
+	packPromises.set(packIdx, p);
+	return p;
+}
+function preloadPriorityImagePack() {
+	if (typeof window === "undefined") return;
+	ensureImageManifest();
+	loadImagePack(0);
+}
+function requestImageKey(key) {
+	if (!key || loadedImages[key]) return;
+	const map = getSyncPackMap();
+	if (map) {
+		loadImagePack(typeof map[key] === "number" ? map[key] : 0);
+		return;
+	}
+	ensureImageManifest().then((m) => {
+		loadImagePack(typeof m[key] === "number" ? m[key] : 0);
+	});
+}
+function extractImageKey(val, fallbackKey = "stock-market-rally") {
+	if (!val) return fallbackKey;
+	if (val.startsWith("imgkey://")) return val.slice(9).replace(/[^a-zA-Z0-9_-]/g, "") || fallbackKey;
+	return null;
+}
+function resolveArticleImageUri(val, _imagesMap, fallbackKey = "stock-market-rally") {
+	if (!val) {
+		const cachedFb = loadedImages[fallbackKey];
+		if (cachedFb) return cachedFb;
+		requestImageKey(fallbackKey);
+		return `imgkey://${fallbackKey}`;
+	}
+	if (val.startsWith("imgkey://")) {
+		const key = val.slice(9).replace(/[^a-zA-Z0-9_-]/g, "");
+		if (!key) return "/og-card.jpg";
+		if (loadedImages[key]) return loadedImages[key];
+		requestImageKey(key);
+		return `imgkey://${key}`;
+	}
+	return val;
+}
+function useResolvedImage(val, fallbackKey = "stock-market-rally") {
+	const [, setTick] = import_react.useState(0);
+	import_react.useEffect(() => {
+		const key = extractImageKey(val, fallbackKey);
+		if (!key || loadedImages[key]) return;
+		const onUpdate = () => setTick((t) => t + 1);
+		listeners.add(onUpdate);
+		requestImageKey(key);
+		return () => {
+			listeners.delete(onUpdate);
+		};
+	}, [val, fallbackKey]);
+	return resolveArticleImageUri(val, null, fallbackKey);
+}
+// src/components/ImageWithFallback.tsx
+var ImageWithFallback = ({ src, alt, category = "world", className = "", emojiType, loading = "lazy" }) => {
+	const resolvedSrc = useResolvedImage(src);
+	const [hasError, setHasError] = import_react.useState(false);
+	import_react.useEffect(() => {
+		setHasError(false);
+	}, [resolvedSrc]);
+	if (!resolvedSrc || typeof resolvedSrc === "string" && resolvedSrc.startsWith("imgkey://")) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		"aria-label": alt,
+		className: `w-full h-full bg-gradient-to-br from-slate-200 via-slate-100 to-slate-200 animate-pulse ${className}`
+	});
+	if (hasError) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 flex flex-col items-center justify-center p-6 text-center text-white ${className}`,
+		children: [
+			emojiType && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "mb-2",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeDEmoji, {
+					type: emojiType,
+					size: "lg"
+				})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center gap-2 text-rose-400 font-bold text-xs uppercase tracking-wider mb-1",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [category, " Special Report"] })]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "text-xs text-slate-300 font-medium line-clamp-2 max-w-sm",
+				children: alt
+			})
+		]
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+		src: resolvedSrc,
+		alt,
+		loading,
+		decoding: "async",
+		onError: () => {
+			if (!hasError) setHasError(true);
+		},
+		className: `w-full h-full object-cover bg-slate-100 ${className}`
+	});
+};
+// src/components/NewsCard.tsx
+var NewsCard = ({ article, onSelect, featured = false }) => {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+		href: getArticlePath(article.slug),
+		onClick: (e) => {
+			if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
+				e.preventDefault();
+				onSelect(article);
+			}
+		},
+		className: `group relative flex flex-col bg-white hover:bg-slate-50/50 border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden transition-all duration-300 shadow-xs hover:shadow-xl hover:-translate-y-1 cursor-pointer no-underline text-inherit ${featured ? "md:col-span-2 lg:col-span-2" : ""}`,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "relative aspect-video w-full overflow-hidden bg-slate-100",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImageWithFallback, {
+					src: article.imageUrl,
+					alt: `${article.trendQuery} - ${article.title}`,
+					category: article.category,
+					emojiType: article.emojiType,
+					loading: "lazy",
+					className: "w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent opacity-70 pointer-events-none" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "absolute top-3 left-3 flex flex-wrap items-center gap-2 pointer-events-none",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold tracking-wide uppercase bg-white/95 backdrop-blur-md text-slate-900 border border-slate-200/80 rounded-lg shadow-sm",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeDEmoji, {
+								type: article.emojiType,
+								size: "sm"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: article.trendQuery })]
+						}),
+						article.isBreaking && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold uppercase tracking-wider bg-rose-600 text-white rounded-lg shadow-sm",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeDEmoji, {
+								type: "fire",
+								size: "sm"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Trending" })]
+						}),
+						Array.isArray(article.officialLinks) && article.officialLinks.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold uppercase tracking-wider bg-emerald-600 text-white rounded-lg shadow-sm",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLink, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Official Tool" })]
+						})
+					]
+				})
+			]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex flex-col flex-1 p-5 sm:p-6 justify-between gap-4",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-2.5",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2 text-xs text-slate-500 font-medium",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-rose-600 font-bold",
+								children: article.category
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								"aria-hidden": "true",
+								className: "text-slate-300",
+								children: "·"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "flex items-center gap-1",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock, { className: "w-3.5 h-3.5 text-slate-400" }), article.readTime]
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+						className: `font-bold text-slate-900 group-hover:text-rose-600 transition-colors leading-snug tracking-tight ${featured ? "text-xl sm:text-2xl" : "text-lg sm:text-xl"}`,
+						children: article.title
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-slate-600 text-sm sm:text-base leading-relaxed line-clamp-3",
+						children: article.shortExcerpt
+					}),
+					article.broadTrends && article.broadTrends.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "pt-1 flex flex-wrap gap-1.5",
+						children: article.broadTrends.slice(0, 3).map((kw, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono",
+							children: ["#", kw]
+						}, i))
+					})
+				]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "pt-3.5 border-t border-slate-100 flex items-center justify-between mt-auto",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2 text-xs text-slate-500 font-medium",
+					children: [article.author.avatar && !article.author.avatar.startsWith("imgkey://") ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+						src: article.author.avatar,
+						alt: article.author.name,
+						className: "w-5 h-5 rounded-full object-cover border border-slate-200 bg-slate-100"
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						"aria-hidden": "true",
+						className: "w-5 h-5 rounded-full bg-slate-900 text-white text-[9px] font-black inline-flex items-center justify-center shrink-0",
+						children: "DZ"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "truncate max-w-[130px] sm:max-w-none",
+						children: article.author.name
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-rose-600 group-hover:text-rose-700 group-hover:translate-x-1 transition-all",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: Array.isArray(article.officialLinks) && article.officialLinks.length > 0 ? "Open Official Guide" : "Read Story" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, { className: "w-4 h-4" })]
+				})]
+			})]
+		})]
+	});
+};
+// src/components/ShareArticle.tsx
+var ShareArticle = ({ article, className = "", variant = "card", onClose }) => {
+	const [copied, setCopied] = (0, import_react.useState)(false);
+	const [activePlatform, setActivePlatform] = (0, import_react.useState)(null);
+	const origin = typeof window !== "undefined" && window.location.origin && !window.location.origin.includes("localhost") ? window.location.origin : "https://salattimeapp.com";
+	const articleUrl = getArticleCanonicalUrl(article.slug, origin);
+	const handleCopyLink = async () => {
+		try {
+			await navigator.clipboard.writeText(articleUrl);
+			setCopied(true);
+			setTimeout(() => setCopied(false), 2500);
+		} catch {
+			const textArea = document.createElement("textarea");
+			textArea.value = articleUrl;
+			document.body.appendChild(textArea);
+			textArea.select();
+			document.execCommand("copy");
+			document.body.removeChild(textArea);
+			setCopied(true);
+			setTimeout(() => setCopied(false), 2500);
+		}
+	};
+	const handleNativeShare = async () => {
+		if (typeof navigator !== "undefined" && navigator.share) try {
+			await navigator.share({
+				title: article.title,
+				text: article.shortExcerpt,
+				url: articleUrl
+			});
+		} catch {}
+	};
+	const shareLinks = [
+		{
+			name: "X (Twitter)",
+			icon: Twitter,
+			url: `https://twitter.com/intent/tweet?text=${encodeURIComponent(article.title)}&url=${encodeURIComponent(articleUrl)}`,
+			color: "hover:bg-slate-900 hover:text-white hover:border-slate-900",
+			badge: "Trending",
+			textColor: "text-slate-900"
+		},
+		{
+			name: "Facebook",
+			icon: Facebook,
+			url: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(articleUrl)}`,
+			color: "hover:bg-[#1877F2] hover:text-white hover:border-[#1877F2]",
+			textColor: "text-[#1877F2]"
+		},
+		{
+			name: "LinkedIn",
+			icon: Linkedin,
+			url: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(articleUrl)}`,
+			color: "hover:bg-[#0A66C2] hover:text-white hover:border-[#0A66C2]",
+			textColor: "text-[#0A66C2]"
+		},
+		{
+			name: "WhatsApp",
+			icon: MessageCircle,
+			url: `https://api.whatsapp.com/send?text=${encodeURIComponent(article.title + " - " + articleUrl)}`,
+			color: "hover:bg-[#25D366] hover:text-white hover:border-[#25D366]",
+			textColor: "text-[#25D366]"
+		},
+		{
+			name: "Reddit",
+			icon: ({ className }) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+				className,
+				viewBox: "0 0 24 24",
+				fill: "currentColor",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.703zM9.25 12C8.56 12 8 12.56 8 13.25c0 .69.56 1.25 1.25 1.25.69 0 1.25-.56 1.25-1.25C10.5 12.56 9.94 12 9.25 12zm5.5 0c-.69 0-1.25.56-1.25 1.25 0 .69.56 1.25 1.25 1.25.69 0 1.25-.56 1.25-1.25 0-.69-.56-1.25-1.25-1.25zm-5.466 3.99a.327.327 0 0 0-.231.096.35.35 0 0 0 0 .486c.77.77 1.982 1.143 2.947 1.143.965 0 2.178-.373 2.948-1.143a.35.35 0 0 0 0-.486.327.327 0 0 0-.462 0c-.627.626-1.64.927-2.486.927-.846 0-1.859-.301-2.486-.927a.33.33 0 0 0-.23-.096z" })
+			}),
+			url: `https://www.reddit.com/submit?url=${encodeURIComponent(articleUrl)}&title=${encodeURIComponent(article.title)}`,
+			color: "hover:bg-[#FF4500] hover:text-white hover:border-[#FF4500]",
+			textColor: "text-[#FF4500]"
+		},
+		{
+			name: "Telegram",
+			icon: Send,
+			url: `https://t.me/share/url?url=${encodeURIComponent(articleUrl)}&text=${encodeURIComponent(article.title)}`,
+			color: "hover:bg-[#229ED9] hover:text-white hover:border-[#229ED9]",
+			textColor: "text-[#229ED9]"
+		},
+		{
+			name: "Email",
+			icon: Mail,
+			url: `mailto:?subject=${encodeURIComponent(article.title)}&body=${encodeURIComponent(`Check out this story on Ipage27 (salattimeapp.com):\n\n${article.title}\n\n${articleUrl}`)}`,
+			color: "hover:bg-slate-700 hover:text-white hover:border-slate-700",
+			textColor: "text-slate-700"
+		}
+	];
+	const hasNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `bg-gradient-to-br from-slate-50 via-white to-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm ${className}`,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-200/80",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-3",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shadow-2xs",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-5 h-5" })
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
+						className: "text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Share This Story" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 uppercase tracking-wider",
+							children: "Live"
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-xs text-slate-500",
+						children: "Distribute verified coverage and analysis across your channels"
+					})] })]
+				}), hasNativeShare && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					onClick: handleNativeShare,
+					className: "self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "More Options" })]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "mb-5",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider",
+					children: "Direct Article Link"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "relative flex-1 min-w-0",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							readOnly: true,
+							value: articleUrl,
+							onClick: (e) => e.target.select(),
+							className: "w-full pl-3.5 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 truncate cursor-text shadow-2xs"
+						})
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						onClick: handleCopyLink,
+						className: `inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 shadow-2xs cursor-pointer shrink-0 ${copied ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20" : "bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/10"}`,
+						children: copied ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-4 h-4 text-emerald-100" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Copied!" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, { className: "w-4 h-4 text-slate-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Copy Link" })] })
+					})]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "text-xs font-bold text-slate-500 mb-2.5 uppercase tracking-wider",
+				children: "Share to Social Platforms"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2",
+				children: shareLinks.map((platform) => {
+					const Icon = platform.icon;
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+						href: platform.url,
+						target: "_blank",
+						rel: "noopener noreferrer",
+						onMouseEnter: () => setActivePlatform(platform.name),
+						onMouseLeave: () => setActivePlatform(null),
+						className: `group flex items-center sm:flex-col sm:justify-center gap-2 p-2.5 sm:p-3 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs transition-all duration-200 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 ${platform.color}`,
+						title: `Share on ${platform.name}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-50 group-hover:bg-white/20 flex items-center justify-center transition-colors shrink-0",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { className: "w-4 h-4 transition-transform group-hover:scale-110" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "truncate group-hover:font-bold",
+							children: platform.name
+						})]
+					}, platform.name);
+				})
+			})] })
+		]
+	});
+};
+// src/components/ShareModal.tsx
+var ShareModal = ({ isOpen, onClose, article }) => {
+	(0, import_react.useEffect)(() => {
+		const handleKeyDown = (e) => {
+			if (e.key === "Escape") onClose();
+		};
+		if (isOpen) {
+			document.body.style.overflow = "hidden";
+			window.addEventListener("keydown", handleKeyDown);
+		}
+		return () => {
+			document.body.style.overflow = "unset";
+			window.removeEventListener("keydown", handleKeyDown);
+		};
+	}, [isOpen, onClose]);
+	if (!isOpen) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-scaleUp",
+			onClick: (e) => e.stopPropagation(),
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				onClick: onClose,
+				className: "absolute top-4 right-4 z-10 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shadow-xs",
+				"aria-label": "Close Share Modal",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-5 h-5" })
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "p-4 sm:p-6",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShareArticle, {
+					article,
+					variant: "modal",
+					onClose,
+					className: "border-0 shadow-none p-0 bg-transparent"
+				})
+			})]
+		})
+	});
+};
 // src/components/ArticleView.tsx
 var ArticleView = ({ article, onBack, onSelectArticle, onSelectAuthor, allArticles, isSaved = false, onToggleSave, onOpenQuickFind }) => {
 	const [isSummaryOpen, setIsSummaryOpen] = import_react.useState(true);
@@ -15313,7 +15327,7 @@ var ArticleView = ({ article, onBack, onSelectArticle, onSelectAuthor, allArticl
 		return () => window.removeEventListener("scroll", handleScroll);
 	}, []);
 	const baseUrl = typeof window !== "undefined" && window.location.origin && !window.location.origin.includes("localhost") ? window.location.origin : "https://salattimeapp.com";
-	const canonicalUrl = `${baseUrl}/?article=${encodeURIComponent(article.slug)}`;
+	const canonicalUrl = getArticleCanonicalUrl(article.slug, baseUrl);
 	const resolvedAuthorAvatar = useResolvedImage(article.author?.avatar || "imgkey://daouda-zabsonre", "daouda-zabsonre");
 	const handleCopyLink = () => {
 		navigator.clipboard.writeText(canonicalUrl);
@@ -15430,7 +15444,7 @@ var ArticleView = ({ article, onBack, onSelectArticle, onSelectAuthor, allArticl
 								children: "/"
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
-								href: `https://salattimeapp.com/?article=${encodeURIComponent(article.slug)}`,
+								href: canonicalUrl,
 								onClick: (e) => e.preventDefault(),
 								className: "text-rose-600 font-semibold truncate max-w-[260px] sm:max-w-md inline-block align-bottom",
 								"aria-current": "page",
@@ -16023,12 +16037,12 @@ var ArticleView = ({ article, onBack, onSelectArticle, onSelectAuthor, allArticl
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "flex flex-wrap gap-1.5",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
-										href: `/?article=${encodeURIComponent(article.slug)}`,
+										href: getArticlePath(article.slug),
 										onClick: (e) => e.preventDefault(),
 										className: "text-[11px] px-2.5 py-1 rounded-md bg-rose-600 text-white font-bold font-mono no-underline",
 										children: article.trendQuery
 									}), article.broadTrends.map((trend, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
-										href: `/?article=${encodeURIComponent(article.slug)}`,
+										href: getArticlePath(article.slug),
 										onClick: (e) => e.preventDefault(),
 										className: "text-[11px] px-2.5 py-1 rounded-md bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 font-mono transition-colors no-underline",
 										children: trend
@@ -16088,7 +16102,7 @@ var ArticleView = ({ article, onBack, onSelectArticle, onSelectAuthor, allArticl
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "grid grid-cols-1 md:grid-cols-3 gap-5",
 							children: relatedArticles.map((rel) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-								href: `/?article=${encodeURIComponent(rel.slug)}`,
+								href: getArticlePath(rel.slug),
 								onClick: (e) => {
 									if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
 										e.preventDefault();
@@ -16147,7 +16161,7 @@ var ArticleView = ({ article, onBack, onSelectArticle, onSelectAuthor, allArticl
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2",
 							children: directoryArticles.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-								href: `/?article=${encodeURIComponent(item.slug)}`,
+								href: getArticlePath(item.slug),
 								onClick: (e) => {
 									if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
 										e.preventDefault();
@@ -16272,7 +16286,7 @@ var ArticleView = ({ article, onBack, onSelectArticle, onSelectAuthor, allArticl
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-					href: `/?article=${encodeURIComponent(nextRecommendedArticle.slug)}`,
+					href: getArticlePath(nextRecommendedArticle.slug),
 					onClick: (e) => {
 						if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
 							e.preventDefault();
@@ -17886,7 +17900,7 @@ var TrustPageView = ({ page, onBack, onSelectTrustPage, recentArticles = [], onS
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "grid grid-cols-1 sm:grid-cols-2 gap-4",
 						children: recentArticles.slice(0, 12).map((art) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-							href: `/?article=${encodeURIComponent(art.slug)}`,
+							href: getArticlePath(art.slug),
 							onClick: (e) => {
 								if (onSelectArticle && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
 									e.preventDefault();
@@ -19379,8 +19393,14 @@ function App() {
 		if (pre) return pre.slug;
 		if (typeof window !== "undefined") {
 			const sp = new URLSearchParams(window.location.search);
-			const rawSlug = (sp.get("article") || sp.get("p") || "").trim();
-			if (rawSlug && !matchExactStreamingHub(rawSlug)) return rawSlug;
+			const rawQuerySlug = (sp.get("article") || sp.get("p") || "").trim();
+			if (rawQuerySlug && !matchExactStreamingHub(rawQuerySlug)) return rawQuerySlug;
+			const pathSlug = (window.location.pathname || "/").replace(/^\/+|\/+$/g, "").replace(/\.html$/i, "");
+			if (pathSlug && pathSlug !== "index" && pathSlug !== "404" && pathSlug !== "archive" && !matchTrustPagePath(window.location.pathname) && !matchExactStreamingHub(pathSlug)) {
+				const clean = pathSlug.startsWith("article/") ? pathSlug.slice(8) : pathSlug;
+				const slugMap = window.__SLUG_CHUNKS__;
+				if (!slugMap || typeof slugMap[clean] === "number") return clean;
+			}
 		}
 		return null;
 	});
@@ -19544,9 +19564,8 @@ function App() {
 				updateStreamingHubSEO(STREAMING_HUBS.music, songParam);
 				return;
 			}
-			const rawPath = pageParam || params.get("article") || params.get("p") || qParam || pathname.replace(/^\/|\/$/g, "");
-			const cleanSlugPath = rawPath.startsWith("article/") ? rawPath.replace(/^article\//, "") : rawPath;
-			if (cleanSlugPath && cleanSlugPath !== "" && cleanSlugPath !== "index.html") {
+			const cleanSlugPath = (pageParam || params.get("article") || params.get("p") || qParam || pathname.replace(/^\/|\/$/g, "")).replace(/^article\//, "").replace(/\.html$/i, "");
+			if (cleanSlugPath && cleanSlugPath !== "" && cleanSlugPath !== "index" && cleanSlugPath !== "archive") {
 				const exactHub = matchExactStreamingHub(cleanSlugPath);
 				if (exactHub) {
 					const effectiveQ = qParam && !isUnofficialSiteAlternativeQuery(qParam) ? qParam.trim() : "";
@@ -19566,7 +19585,8 @@ function App() {
 					updatePageSEO(normalizeArticleForUI(pre));
 					return;
 				}
-				const isDirectArticleParam = Boolean(params.get("article") || params.get("p") || pathname.startsWith("/article/"));
+				const slugChunks = typeof window !== "undefined" ? window.__SLUG_CHUNKS__ : null;
+				const isDirectArticleParam = Boolean(params.get("article") || params.get("p") || pathname.startsWith("/article/") || slugChunks && typeof slugChunks[cleanSlugPath] === "number");
 				const exactMatch = articles.find((a) => a.slug.toLowerCase() === cleanSlugPath.toLowerCase());
 				if (exactMatch) {
 					setActiveTrustPage(null);
@@ -19637,7 +19657,7 @@ function App() {
 		setHubPrefillQuery("");
 		setCurrentArticleSlug(article.slug);
 		updatePageSEO(article);
-		window.history.pushState(null, "", `/?article=${encodeURIComponent(article.slug)}`);
+		window.history.pushState(null, "", getArticlePath(article.slug));
 		window.scrollTo({
 			top: 0,
 			behavior: "smooth"

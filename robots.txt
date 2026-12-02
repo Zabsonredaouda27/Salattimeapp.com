@@ -2,6 +2,9 @@ User-agent: *
 Allow: /
 
 # Dedicated AI Search Engine Crawlers (ChatGPT Search, Perplexity, Claude, Gemini)
+User-agent: OAI-SearchBot
+Allow: /
+
 User-agent: GPTBot
 Allow: /
 
